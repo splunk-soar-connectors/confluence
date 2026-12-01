@@ -117,7 +117,8 @@ def get_page(params: GetPageParams, soar: SOARClient, asset: Asset) -> GetPageOu
         raise ActionFailure("Page not found")
 
     first = results[0] if isinstance(results[0], dict) else {}
-    soar.set_summary(GetPageSummary(page_id=str(first.get("id") or "") or None))
+    page_id = first.get("id")
+    soar.set_summary(GetPageSummary(page_id=str(page_id) if page_id else None))
 
     # Store the whole list reply, like the app's datapaths (data.*.results.*.id)
     # describe, plus the Status column value

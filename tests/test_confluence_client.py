@@ -60,7 +60,59 @@ def test_request_sends_basic_auth_accept_header_and_timeout(confluence, asset) -
     assert call.kwargs["auth"] == (FAKE_USERNAME, FAKE_TOKEN)
     assert call.kwargs["headers"] == {"Accept": "application/json"}
     assert call.kwargs["timeout"] == 30
+    assert call.kwargs["follow_redirects"] is True
     assert call.params == {"limit": 1}
+
+
+def _real_httpx2_with(monkeypatch, handler) -> list:
+    """Send requests through real httpx2 (redirect handling included) to a fake transport."""
+    seen = []
+
+    def recording_handler(request):
+        seen.append(request)
+        return handler(request)
+
+    def request(method, url, *, verify=True, **kwargs):
+        transport = httpx2.MockTransport(recording_handler)
+        with httpx2.Client(transport=transport, verify=verify) as client:
+            return client.request(method, url, **kwargs)
+
+    monkeypatch.setattr(confluence_client.httpx2, "request", request)
+    return seen
+
+
+def test_http_base_url_follows_the_https_redirect_with_login(monkeypatch) -> None:
+    # Legacy (requests) followed this redirect, so an http:// Base URL kept working
+    def handler(request):
+        if request.url.scheme == "http":
+            return httpx2.Response(
+                301, headers={"Location": str(request.url.copy_with(scheme="https"))}
+            )
+        return httpx2.Response(200, json={"results": [SPACE]})
+
+    seen = _real_httpx2_with(monkeypatch, handler)
+    asset = make_asset(base_url="http://example.atlassian.net")
+
+    assert confluence_request(asset, "GET", "spaces") == {"results": [SPACE]}
+    assert [r.url.scheme for r in seen] == ["http", "https"]
+    assert "authorization" in seen[1].headers
+
+
+def test_redirect_to_another_host_does_not_send_the_login(monkeypatch) -> None:
+    def handler(request):
+        if request.url.host == "example.atlassian.net":
+            return httpx2.Response(
+                302, headers={"Location": "https://login.example.com/"}
+            )
+        return httpx2.Response(200, text="<html>login page</html>")
+
+    seen = _real_httpx2_with(monkeypatch, handler)
+
+    with pytest.raises(ActionFailure, match="Unable to parse JSON response"):
+        confluence_request(make_asset(), "GET", "spaces")
+
+    assert seen[1].url.host == "login.example.com"
+    assert "authorization" not in seen[1].headers
 
 
 @pytest.mark.parametrize(

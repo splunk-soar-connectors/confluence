@@ -62,6 +62,9 @@ def confluence_request(
             params=params,
             json=json_body,
             timeout=DEFAULT_REQUEST_TIMEOUT,
+            # Follow redirects as legacy (requests) did, e.g. http:// to https://.
+            # httpx2 drops the login on a redirect to another host, as requests does
+            follow_redirects=True,
             # Verify unless the asset explicitly turns it off, as legacy did
             verify=asset.verify_server_cert is not False,
         )
