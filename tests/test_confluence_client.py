@@ -43,6 +43,8 @@ from .conftest import (
         (BASE_URL, None, f"{BASE_URL}/spaces"),
         # The whole API path in Base URL also works, as legacy
         (f"{BASE_URL}/wiki/api/v2/", "", f"{BASE_URL}/wiki/api/v2/spaces"),
+        # ...and is not doubled if that asset later gets the Base Path default
+        (f"{BASE_URL}/wiki/api/v2", "/wiki/api/v2", f"{BASE_URL}/wiki/api/v2/spaces"),
     ],
 )
 def test_build_url_joins_like_legacy(base_url, base_path, expected) -> None:
@@ -290,3 +292,23 @@ def test_resolve_space_id_passes_on_server_errors(confluence, asset) -> None:
         resolve_space_id(asset, "TST")
 
     assert "Status code: 401" in error.value.message
+
+
+def test_numeric_id_lookup_reports_outages_as_they_are(confluence, asset) -> None:
+    # Only "no such space" (400/404) becomes "Space not found"
+    confluence.add_space()
+    confluence.reply("GET", "spaces/12345", 503, "<html>Service Unavailable</html>")
+
+    with pytest.raises(ActionFailure) as error:
+        resolve_space_id(asset, "12345")
+
+    assert error.value.message.startswith("Error from server. Status code: 503.")
+
+
+def test_http_errors_keep_the_status_code(confluence, asset) -> None:
+    confluence.reply("GET", "spaces", 429, {"message": "Rate limit exceeded"})
+
+    with pytest.raises(confluence_client.ConfluenceHTTPError) as error:
+        confluence_request(asset, "GET", "spaces")
+
+    assert error.value.status_code == 429

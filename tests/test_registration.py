@@ -177,3 +177,11 @@ def test_asset_fields_match_legacy() -> None:
     assert fields["verify_server_cert"].default is True
     assert fields["base_path"].default == "/wiki/api/v2"
     assert fields["apitoken"].json_schema_extra["sensitive"] is True
+
+
+def test_test_connectivity_keeps_the_legacy_description() -> None:
+    action = _action("test_connectivity")
+
+    assert action["description"] == (
+        "Validate the asset configuration for connectivity using the supplied configuration"
+    )

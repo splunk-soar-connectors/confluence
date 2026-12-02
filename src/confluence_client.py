@@ -24,14 +24,28 @@ from .consts import DEFAULT_REQUEST_TIMEOUT, MAX_ERROR_TEXT_LENGTH, SPACES_ENDPO
 logger = getLogger()
 
 
+class ConfluenceHTTPError(ActionFailure):
+    """An error reply from Confluence; keeps the HTTP status code for callers."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 def build_url(asset: Asset, endpoint: str) -> str:
     """Join Base URL, Base Path and the endpoint the same way legacy did.
 
     Extra slashes are ignored, and an empty Base Path means Base URL + endpoint.
+    If Base URL already ends with Base Path (an older asset that put the whole
+    API path in Base URL and later got the Base Path default), it is not added
+    twice.
     """
     base_url = asset.base_url.rstrip("/")
     base_path = (asset.base_path or "").strip("/")
-    prefix = f"{base_url}/{base_path}" if base_path else base_url
+    if base_path and not base_url.endswith(f"/{base_path}"):
+        prefix = f"{base_url}/{base_path}"
+    else:
+        prefix = base_url
     return f"{prefix}/{endpoint.lstrip('/')}"
 
 
@@ -79,8 +93,9 @@ def _parse_response(response: httpx2.Response) -> Any:
     status = response.status_code
 
     if not response.is_success:
-        raise ActionFailure(
-            f"Error from server. Status code: {status}. {_error_detail(response)}"
+        raise ConfluenceHTTPError(
+            f"Error from server. Status code: {status}. {_error_detail(response)}",
+            status,
         )
 
     if not response.content:
@@ -161,7 +176,11 @@ def resolve_space_id(asset: Asset, space_key: str) -> str:
     if key.isdigit():
         try:
             space = confluence_request(asset, "GET", f"{SPACES_ENDPOINT}/{key}")
-        except ActionFailure:
+        except ConfluenceHTTPError as e:
+            # Only "no such space" means not found; report outages, rate limits
+            # and other errors as they are
+            if e.status_code not in (400, 404):
+                raise
             space = None
         if isinstance(space, dict) and space.get("id"):
             return str(space["id"])

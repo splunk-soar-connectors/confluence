@@ -119,3 +119,7 @@ def test_unicode_title_is_sent_as_is(confluence, soar, asset) -> None:
 
     [lookup] = confluence.calls_to("GET", "pages")
     assert lookup.params["title"] == title
+
+
+def test_space_id_given_as_a_number_is_accepted() -> None:
+    assert GetPageParams(space_key=98307, title="t").space_key == "98307"

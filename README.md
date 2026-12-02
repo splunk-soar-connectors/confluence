@@ -22,14 +22,14 @@ VARIABLE | REQUIRED | TYPE | DESCRIPTION
 
 ### Supported Actions
 
-[test connectivity](#action-test-connectivity) - test connectivity <br>
+[test connectivity](#action-test-connectivity) - Validate the asset configuration for connectivity using the supplied configuration <br>
 [add comment](#action-add-comment) - Add a comment to an existing page <br>
 [create page](#action-create-page) - Create a page in the space <br>
 [get page](#action-get-page) - Get a page by name
 
 ## action: 'test connectivity'
 
-test connectivity
+Validate the asset configuration for connectivity using the supplied configuration
 
 Type: **test** <br>
 Read only: **True**

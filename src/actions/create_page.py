@@ -55,9 +55,10 @@ class CreatePageParams(Params):
         column_name="Parent Page ID",
     )
 
-    @field_validator("parent_page_id", mode="before")
+    # 3.0.x only worked with a numeric space ID, so playbooks may pass it as a number
+    @field_validator("space_key", "parent_page_id", mode="before")
     @classmethod
-    def _parent_page_id_as_text(cls, value: Any) -> Any:
+    def _ids_as_text(cls, value: Any) -> Any:
         return as_id_string(value)
 
 

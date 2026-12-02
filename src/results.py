@@ -38,10 +38,10 @@ def failed_result(
 
 
 def as_id_string(value: Any) -> Any:
-    """Accept a page ID given as a number, and treat a blank value as not given.
+    """Accept an ID given as a number, and treat a blank value as not given.
 
-    Playbooks and the app tests pass page IDs both as text and as numbers, and the
-    legacy app accepted both.
+    Playbooks and the app tests pass page IDs (and numeric space IDs) both as text
+    and as numbers, and the legacy app accepted both.
     """
     if isinstance(value, bool):
         return value

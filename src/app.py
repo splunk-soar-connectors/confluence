@@ -37,6 +37,7 @@ def create_confluence_app() -> App:
 
     @app.test_connectivity()
     def test_connectivity(soar: SOARClient, asset: Asset) -> None:
+        """Validate the asset configuration for connectivity using the supplied configuration"""
         run_test_connectivity(soar, asset)
 
     return register_actions(app)

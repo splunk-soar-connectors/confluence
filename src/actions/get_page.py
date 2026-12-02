@@ -11,6 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+from typing import Any
+
+from pydantic import field_validator
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, OutputField
 from soar_sdk.exceptions import ActionFailure
@@ -33,7 +36,7 @@ from ..outputs import (
     VersionOutput,
     action_status_field,
 )
-from ..results import failed_result
+from ..results import as_id_string, failed_result
 
 
 class GetPageParams(Params):
@@ -44,6 +47,12 @@ class GetPageParams(Params):
         column_name="Space Key",
     )
     title: str = Param(description="Page title", column_name="Title")
+
+    # Playbooks may pass a numeric space ID as a number
+    @field_validator("space_key", mode="before")
+    @classmethod
+    def _space_key_as_text(cls, value: Any) -> Any:
+        return as_id_string(value)
 
 
 class PageResultOutput(ConfluenceOutput):

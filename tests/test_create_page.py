@@ -72,6 +72,13 @@ def test_numeric_parent_page_id_is_accepted() -> None:
     assert params.parent_page_id == "33390595"
 
 
+def test_space_id_given_as_a_number_is_accepted() -> None:
+    # 3.0.x only worked with a numeric space ID, so playbooks may pass a number
+    params = CreatePageParams(space_key=98307, title="t")
+
+    assert params.space_key == "98307"
+
+
 def test_numeric_space_id_still_works(confluence, soar, asset) -> None:
     confluence.add_space()
     confluence.reply("POST", "pages", 200, CREATED_PAGE)
