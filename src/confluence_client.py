@@ -13,6 +13,7 @@
 # limitations under the License.
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx2
 from soar_sdk.exceptions import ActionFailure
@@ -49,6 +50,79 @@ def build_url(asset: Asset, endpoint: str) -> str:
     return f"{prefix}/{endpoint.lstrip('/')}"
 
 
+def build_site_url(asset: Asset, endpoint: str) -> str:
+    """Join the endpoint to the site address only (Base URL's scheme and host).
+
+    Used by make request for full paths such as /wiki/rest/api/search, which
+    must not get the Base Path. The host always comes from the asset.
+    """
+    parts = urlsplit(asset.base_url.strip())
+    if not parts.scheme or not parts.netloc:
+        raise ActionFailure(
+            f"Invalid Base URL: {asset.base_url}. Use the site address, for example "
+            "https://example.atlassian.net"
+        )
+    return f"{parts.scheme}://{parts.netloc}/{endpoint.lstrip('/')}"
+
+
+def send_request(
+    asset: Asset,
+    method: str,
+    endpoint: str,
+    *,
+    params: Any = None,
+    json_body: Any = None,
+    content: str | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT,
+    from_site_root: bool = False,
+) -> httpx2.Response:
+    """Send one request to the Confluence REST API and return the raw reply.
+
+    This is the only place that adds the credentials (HTTP basic auth with the
+    asset's username and API token), so every action authenticates the same way.
+    Connection errors become ActionFailure; HTTP error statuses are returned.
+    With from_site_root, the endpoint is joined to the site address without the
+    Base Path (see build_site_url).
+    """
+    method = method.upper()
+    if from_site_root:
+        url = build_site_url(asset, endpoint)
+    else:
+        url = build_url(asset, endpoint)
+    logger.progress(f"Making {method} request to URL: {url}")
+
+    options: dict[str, Any] = {}
+    # Only pass a text body when there is one, so httpx2 can send json_body
+    if content is not None:
+        options["content"] = content
+
+    try:
+        response = httpx2.request(
+            method,
+            url,
+            auth=(asset.username, asset.apitoken),
+            headers=headers or {"Accept": "application/json"},
+            params=params,
+            json=json_body,
+            timeout=timeout,
+            # Follow redirects as legacy (requests) did, e.g. http:// to https://.
+            # httpx2 drops the login on a redirect to another host, as requests does
+            follow_redirects=True,
+            # Verify unless the asset explicitly turns it off, as legacy did
+            verify=asset.verify_server_cert is not False,
+            **options,
+        )
+    except httpx2.HTTPError as e:
+        raise ActionFailure(f"Connection error: {e}") from e
+    except httpx2.InvalidURL as e:
+        # Not an HTTPError: a URL httpx2 can't build, e.g. a bad Base URL
+        raise ActionFailure(f"Invalid request URL: {e}") from e
+
+    logger.progress(f"Response Status Code: {response.status_code}")
+    return response
+
+
 def confluence_request(
     asset: Asset,
     method: str,
@@ -59,33 +133,9 @@ def confluence_request(
 ) -> Any:
     """Send one request to the Confluence REST API and return the parsed JSON.
 
-    This is the only place that adds the credentials (HTTP basic auth with the
-    asset's username and API token), so every action authenticates the same way.
     Connection errors and HTTP error statuses become ActionFailure.
     """
-    method = method.upper()
-    url = build_url(asset, endpoint)
-    logger.progress(f"Making {method} request to URL: {url}")
-
-    try:
-        response = httpx2.request(
-            method,
-            url,
-            auth=(asset.username, asset.apitoken),
-            headers={"Accept": "application/json"},
-            params=params,
-            json=json_body,
-            timeout=DEFAULT_REQUEST_TIMEOUT,
-            # Follow redirects as legacy (requests) did, e.g. http:// to https://.
-            # httpx2 drops the login on a redirect to another host, as requests does
-            follow_redirects=True,
-            # Verify unless the asset explicitly turns it off, as legacy did
-            verify=asset.verify_server_cert is not False,
-        )
-    except httpx2.HTTPError as e:
-        raise ActionFailure(f"Connection error: {e}") from e
-
-    logger.progress(f"Response Status Code: {response.status_code}")
+    response = send_request(asset, method, endpoint, params=params, json_body=json_body)
     return _parse_response(response)
 
 

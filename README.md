@@ -25,7 +25,8 @@ VARIABLE | REQUIRED | TYPE | DESCRIPTION
 [test connectivity](#action-test-connectivity) - Validate the asset configuration for connectivity using the supplied configuration <br>
 [add comment](#action-add-comment) - Add a comment to an existing page <br>
 [create page](#action-create-page) - Create a page in the space <br>
-[get page](#action-get-page) - Get a page by name
+[get page](#action-get-page) - Get a page by name <br>
+[make request](#action-make-request) - Call a Confluence REST API endpoint with the asset's login. The action completes for any HTTP status; check the status code in the summary or the status_code output.
 
 ## action: 'test connectivity'
 
@@ -192,6 +193,45 @@ action_result.data.\*.results.\*.\_links.base | string | `url` | https://example
 action_result.data.\*.\_links.base | string | `url` | https://example.atlassian.net/wiki |
 action_result.data.\*.\_links.next | string | | /wiki/api/v2/pages?cursor=eyJpZCI6IjY1NjAxIn0 |
 action_result.summary.page_id | string | `confluence page id` | 65601 |
+summary.total_objects | numeric | | 1 |
+summary.total_objects_successful | numeric | | 1 |
+
+## action: 'make request'
+
+Call a Confluence REST API endpoint with the asset's login. The action completes for any HTTP status; check the status code in the summary or the status_code output.
+
+Type: **generic** <br>
+Read only: **False**
+
+'make request' action for the app. Used to handle arbitrary HTTP requests with the app's asset
+
+#### Action Parameters
+
+PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
+--------- | -------- | ----------- | ---- | --------
+**http_method** | required | The HTTP method to use for the request. | string | |
+**endpoint** | required | Confluence REST API path, added to the asset's Base URL and Base Path (by default /wiki/api/v2). Examples: '/spaces', '/pages/12345', '/pages?title=Shift+Log'. A path starting with /wiki/ is added to the site address only, for the v1 API ('/wiki/rest/api/search?cql=...') or a v2 next-page link ('/wiki/api/v2/pages?cursor=...'). | string | |
+**headers** | optional | The headers to send with the request (JSON object). An example is {'Content-Type': 'application/json'} | string | |
+**query_parameters** | optional | Parameters to append to the URL (JSON object or query string). An example is ?key=value&key2=value2 | string | |
+**body** | optional | The body to send with the request (JSON object). An example is {'key': 'value', 'key2': 'value2'} | string | |
+**timeout** | optional | The timeout for the request in seconds. | numeric | |
+**verify_ssl** | optional | Not used: the asset's 'Verify the server TLS certificate' setting decides whether the certificate is checked. | boolean | |
+
+#### Action Output
+
+DATA PATH | TYPE | CONTAINS | EXAMPLE VALUES
+--------- | ---- | -------- | --------------
+action_result.status | string | | success failure |
+action_result.message | string | | |
+action_result.parameter.http_method | string | | |
+action_result.parameter.endpoint | string | | |
+action_result.parameter.headers | string | | |
+action_result.parameter.query_parameters | string | | |
+action_result.parameter.body | string | | |
+action_result.parameter.timeout | numeric | | |
+action_result.parameter.verify_ssl | boolean | | |
+action_result.data.\*.status_code | numeric | | 200 404 500 |
+action_result.data.\*.response_body | string | | {"key": "value"} |
 summary.total_objects | numeric | | 1 |
 summary.total_objects_successful | numeric | | 1 |
 

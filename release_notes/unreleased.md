@@ -2,6 +2,7 @@
 
 * Existing assets must be reviewed after upgrade: the secure default applies when no certificate-verification value is stored, but a persisted disabled value is preserved because it cannot be distinguished from an intentional administrator opt-out. Set **Verify server TLS certificate** to enabled and save each existing asset unless an explicit exception is required.
 * Migrated Confluence to the Splunk SOAR SDK app layout
+* Added a make request action that calls any Confluence REST API endpoint with the asset's login; the endpoint is a path added to the Base URL and Base Path, or to the site address when it starts with /wiki/ (for the v1 API and v2 next-page links), HTTP error statuses are returned in status_code instead of failing the action, and certificate checking follows the asset's setting
 * Raised the minimum supported Splunk SOAR version to 7.0.0
 * Removed Python 3.9 support; the app now supports Python 3.13 and 3.15
 * New assets default **Base Path** to /wiki/api/v2, the Confluence Cloud REST API v2 that every action calls

@@ -33,13 +33,27 @@ def _columns(identifier: str) -> list[tuple[str, str]]:
     return [(f["column_name"], f["data_path"]) for f in fields]
 
 
-def test_app_has_the_legacy_actions() -> None:
+def test_app_has_the_legacy_actions_and_make_request() -> None:
     assert set(app.actions_manager.get_actions()) == {
         "test_connectivity",
         "add_comment",
         "create_page",
         "get_page",
+        # New in the SDK app
+        "make_request",
     }
+
+
+def test_make_request_returns_status_and_body() -> None:
+    action = app.actions_manager.get_action("make_request").meta.model_dump()
+
+    assert action["action"] == "make request"
+    assert action["type"] == "generic"
+    assert action["read_only"] is False
+    assert {
+        "action_result.data.*.status_code",
+        "action_result.data.*.response_body",
+    } <= {field["data_path"] for field in action["output"]}
 
 
 @pytest.mark.parametrize(

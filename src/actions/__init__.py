@@ -11,11 +11,13 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+from soar_sdk.action_results import MakeRequestOutput
 from soar_sdk.app import App
 
 from .add_comment import AddCommentOutput, AddCommentSummary, add_comment_action
 from .create_page import CreatePageOutput, CreatePageSummary, create_page_action
 from .get_page import GetPageOutput, GetPageSummary, get_page_action
+from .make_request import make_request_action
 
 
 def register_actions(app: App) -> App:
@@ -57,4 +59,6 @@ def register_actions(app: App) -> App:
         summary_type=GetPageSummary,
         render_as="table",
     )
+    # New in the SDK app: the SDK's standard make request action
+    app.make_request(output_class=MakeRequestOutput)(make_request_action)
     return app

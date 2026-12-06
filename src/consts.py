@@ -19,6 +19,12 @@ DEFAULT_BASE_PATH = "/wiki/api/v2"
 # Used by src/confluence_client.py for every request, in seconds (same as legacy).
 DEFAULT_REQUEST_TIMEOUT = 30
 
+# Used by src/actions/make_request.py: headers a request may not set, because
+# the asset supplies the login and the host. Lower case.
+MAKE_REQUEST_BLOCKED_HEADERS = frozenset(
+    {"authorization", "proxy-authorization", "cookie", "host"}
+)
+
 # Used by src/confluence_client.py to cut long error text from the server.
 MAX_ERROR_TEXT_LENGTH = 500
 
