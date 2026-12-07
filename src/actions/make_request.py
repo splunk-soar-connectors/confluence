@@ -15,6 +15,7 @@
 """The make request action: call any Confluence REST API endpoint with the asset's login."""
 
 import json
+import math
 import re
 from typing import Any
 from urllib.parse import parse_qsl
@@ -42,9 +43,27 @@ def _has_control_characters(text: str) -> bool:
     return any(ord(char) < 32 or ord(char) == 127 for char in text)
 
 
+def _loads(text: str) -> Any:
+    """Parse JSON text, refusing NaN and Infinity.
+
+    Python's json accepts them, but they are not valid JSON, so httpx2 can't
+    send them and fails with an unhandled error.
+    """
+
+    def _reject(constant: str) -> None:
+        raise ValueError(f"{constant} is not valid JSON")
+
+    return json.loads(text, parse_constant=_reject)
+
+
 def _check_scalar(value: Any, what: str) -> None:
-    # Nested objects and null have no single text form in a URL or header
-    if value is None or isinstance(value, dict | list):
+    # Nested objects and null have no single text form in a URL or header, and
+    # NaN and Infinity are not valid JSON numbers
+    if (
+        value is None
+        or isinstance(value, dict | list)
+        or (isinstance(value, float) and not math.isfinite(value))
+    ):
         raise ActionFailure(
             f"Invalid {what}: values must be strings, numbers or true/false"
         )
@@ -98,8 +117,8 @@ def _get_headers(params: ConfluenceMakeRequestParams) -> dict[str, str]:
         return headers
 
     try:
-        parsed = json.loads(params.headers)
-    except (json.JSONDecodeError, TypeError) as e:
+        parsed = _loads(params.headers)
+    except (ValueError, TypeError) as e:
         raise ActionFailure(f"Invalid JSON headers: {params.headers}") from e
     if not isinstance(parsed, dict):
         raise ActionFailure(f"Invalid JSON headers: {params.headers}")
@@ -112,6 +131,11 @@ def _get_headers(params: ConfluenceMakeRequestParams) -> dict[str, str]:
         if _has_control_characters(name) or _has_control_characters(text):
             raise ActionFailure(
                 "Invalid JSON headers: control characters are not allowed"
+            )
+        # HTTP headers are ASCII; httpx2 fails with an unhandled error otherwise
+        if not name.isascii() or not text.isascii():
+            raise ActionFailure(
+                "Invalid JSON headers: only ASCII characters are allowed"
             )
         user_headers[name] = text
     user_names = {name.lower() for name in user_headers}
@@ -187,8 +211,8 @@ def _get_body(
         return None, params.body
 
     try:
-        parsed = json.loads(params.body)
-    except (json.JSONDecodeError, TypeError) as e:
+        parsed = _loads(params.body)
+    except (ValueError, TypeError) as e:
         raise ActionFailure(f"Invalid JSON body: {params.body}") from e
 
     # httpx2 sends no body at all for json=None, so send an explicit null as text

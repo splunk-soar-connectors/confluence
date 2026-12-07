@@ -227,6 +227,22 @@ def test_header_control_characters_are_rejected(
     assert confluence.calls == []
 
 
+@pytest.mark.parametrize("headers", ['{"X-A": "\\u00e9"}', '{"X-\\u00e9": "1"}'])
+def test_non_ascii_headers_are_rejected(confluence, soar, asset, headers) -> None:
+    # httpx2 can only send ASCII headers and fails with an unhandled error
+    with pytest.raises(ActionFailure, match="only ASCII"):
+        make_request(_params(headers=headers), soar, asset)
+
+    assert confluence.calls == []
+
+
+def test_nan_header_values_are_rejected(confluence, soar, asset) -> None:
+    with pytest.raises(ActionFailure, match="Invalid JSON headers"):
+        make_request(_params(headers='{"X-A": NaN}'), soar, asset)
+
+    assert confluence.calls == []
+
+
 @pytest.mark.parametrize(
     "name", ["Authorization", "authorization", "Proxy-Authorization", "Cookie", "Host"]
 )
@@ -277,7 +293,15 @@ def test_bad_query_strings_are_rejected(confluence, soar, asset, query) -> None:
 
 
 @pytest.mark.parametrize(
-    "query", ['{"a": {"b": 1}}', '{"a": null}', '{"a": [[1]]}', '{"a": [null]}']
+    "query",
+    [
+        '{"a": {"b": 1}}',
+        '{"a": null}',
+        '{"a": [[1]]}',
+        '{"a": [null]}',
+        '{"a": NaN}',
+        '{"a": [Infinity]}',
+    ],
 )
 def test_nested_query_values_are_rejected(confluence, soar, asset, query) -> None:
     with pytest.raises(ActionFailure, match="values must be strings"):
@@ -323,9 +347,11 @@ def test_plain_text_body_is_sent_as_is(confluence, soar, asset) -> None:
     assert call.kwargs["content"] == "<p>raw</p>"
 
 
-def test_invalid_json_body_is_rejected(confluence, soar, asset) -> None:
+@pytest.mark.parametrize("body", ["{not json", '{"a": NaN}', "[Infinity]", "-Infinity"])
+def test_invalid_json_body_is_rejected(confluence, soar, asset, body) -> None:
+    # Python's json accepts NaN and Infinity, but httpx2 can't send them
     with pytest.raises(ActionFailure, match="Invalid JSON body"):
-        make_request(_params(http_method="POST", body="{not json"), soar, asset)
+        make_request(_params(http_method="POST", body=body), soar, asset)
 
     assert confluence.calls == []
 
