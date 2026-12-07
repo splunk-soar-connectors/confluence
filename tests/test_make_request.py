@@ -469,3 +469,20 @@ def test_action_result_shows_the_status_code_in_summary_and_message(
     assert row["status_code"] == 404
     assert json.loads(row["response_body"]) == NOT_FOUND
     assert result.get_param()["endpoint"] == "/pages/0"
+
+
+def test_failed_action_keeps_its_parameters(confluence, soar, asset) -> None:
+    # The SDK's own failure result has no parameters, so the results table
+    # would show an empty row
+    result = make_request_action(
+        _params(endpoint="https://example.com/x", headers='{"X-A": "1"}'),
+        soar,
+        asset,
+    )
+
+    assert result.get_status() is False
+    assert "Invalid endpoint" in result.get_message()
+    assert result.get_param()["endpoint"] == "https://example.com/x"
+    assert result.get_param()["headers"] == '{"X-A": "1"}'
+    assert result.get_data() == []
+    assert confluence.calls == []

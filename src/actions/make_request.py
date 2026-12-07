@@ -28,6 +28,7 @@ from soar_sdk.params import MakeRequestParams, Param
 from ..asset import Asset
 from ..confluence_client import send_request
 from ..consts import DEFAULT_REQUEST_TIMEOUT, MAKE_REQUEST_BLOCKED_HEADERS
+from ..results import failed_result
 
 # Anything like "https://", "HTTP://" or "ftp://" at the start is a full URL
 _URL_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
@@ -261,7 +262,11 @@ def make_request_action(
     # ActionResult here (as the IPinfo app does). No return annotation on
     # purpose: the decorator reads the output schema from
     # output_class=MakeRequestOutput instead (see register_actions).
-    output = make_request(params, soar, asset)
+    try:
+        output = make_request(params, soar, asset)
+    except ActionFailure as e:
+        # Keep the parameters on a failed run too, as the other actions do
+        return failed_result("make request", params, e)
 
     result = ActionResult(
         status=True,
