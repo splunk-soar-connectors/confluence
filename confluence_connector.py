@@ -44,7 +44,9 @@ class ConfluenceConnector(BaseConnector):
         self._verify = None
 
     def _process_response(self, r, action_result):
-        action_result.add_debug_data({"r_status_code": r.status_code, "r_text": r.text, "r_headers": r.headers})
+        action_result.add_debug_data(
+            {"r_status_code": r.status_code, "r_text": r.text, "r_headers": r.headers}
+        )
 
         content_type = r.headers.get("Content-Type", "").lower()
 
@@ -63,7 +65,9 @@ class ConfluenceConnector(BaseConnector):
     def _process_empty_response(self, response, action_result):
         if response.status_code == 200:
             return RetVal(phantom.APP_SUCCESS, {})
-        return RetVal(action_result.set_status(phantom.APP_ERROR, "Empty response with no headers"), None)
+        return RetVal(
+            action_result.set_status(phantom.APP_ERROR, "Empty response with no headers"), None
+        )
 
     def _process_html_response(self, response, action_result):
         try:
@@ -79,19 +83,27 @@ class ConfluenceConnector(BaseConnector):
         try:
             resp_json = r.json()
         except Exception as e:
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Failed to parse JSON: {e!s}"), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Failed to parse JSON: {e!s}"), None
+            )
 
         if 200 <= r.status_code < 400:
             return RetVal(phantom.APP_SUCCESS, resp_json)
 
         error_message = resp_json.get("message", r.text[:500])
-        return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error from server: {error_message}"), None)
+        return RetVal(
+            action_result.set_status(phantom.APP_ERROR, f"Error from server: {error_message}"), None
+        )
 
-    def _make_rest_call(self, endpoint, action_result, headers=None, params=None, data=None, method="get"):
+    def _make_rest_call(
+        self, endpoint, action_result, headers=None, params=None, data=None, method="get"
+    ):
         try:
             request_func = getattr(requests, method.lower())
         except AttributeError:
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Invalid HTTP method: {method}"), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Invalid HTTP method: {method}"), None
+            )
 
         url = f"{self._base_url}{self._base_path}/{endpoint.lstrip('/')}"
         self.save_progress(f"Making {method.upper()} request to URL: {url}")
@@ -107,7 +119,9 @@ class ConfluenceConnector(BaseConnector):
                 timeout=DEFAULT_REQUEST_TIMEOUT,
             )
         except Exception as e:
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Connection error: {e!s}"), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Connection error: {e!s}"), None
+            )
 
         self.save_progress(f"Response Status Code: {response.status_code}")
         return self._process_response(response, action_result)
@@ -136,7 +150,9 @@ class ConfluenceConnector(BaseConnector):
 
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
 
-        ret_val, response = self._make_rest_call("/pages", action_result, headers=headers, data=data, method="post")
+        ret_val, response = self._make_rest_call(
+            "/pages", action_result, headers=headers, data=data, method="post"
+        )
 
         if phantom.is_fail(ret_val):
             self.save_progress(f"Failed to create page: {action_result.get_message()}")
@@ -155,9 +171,14 @@ class ConfluenceConnector(BaseConnector):
 
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
 
-        data = {"pageId": page_id, "body": {"storage": {"value": body, "representation": "storage"}}}
+        data = {
+            "pageId": page_id,
+            "body": {"storage": {"value": body, "representation": "storage"}},
+        }
 
-        ret_val, response = self._make_rest_call("/footer-comments", action_result, headers=headers, data=data, method="post")
+        ret_val, response = self._make_rest_call(
+            "/footer-comments", action_result, headers=headers, data=data, method="post"
+        )
 
         if phantom.is_fail(ret_val):
             self.save_progress(f"Failed to add comment: {action_result.get_message()}")
@@ -180,7 +201,9 @@ class ConfluenceConnector(BaseConnector):
         headers = {"Accept": "application/json"}
 
         # Make the GET request to fetch the page
-        ret_val, response = self._make_rest_call("/pages", action_result, headers=headers, params=params, method="get")
+        ret_val, response = self._make_rest_call(
+            "/pages", action_result, headers=headers, params=params, method="get"
+        )
 
         if phantom.is_fail(ret_val):
             self.save_progress(f"Failed to retrieve page: {action_result.get_message()}")
