@@ -24,7 +24,6 @@ from bs4 import BeautifulSoup
 from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
-
 DEFAULT_REQUEST_TIMEOUT = 30  # In seconds
 
 
