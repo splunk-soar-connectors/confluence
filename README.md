@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 3.0.6 <br>
 Product Vendor: Atlassian <br>
 Product Name: Confluence <br>
-Minimum Product Version: 6.3.0
+Minimum Product Version: 7.0.0
 
 This app supports a variety of actions for content generation in Confluence
 
