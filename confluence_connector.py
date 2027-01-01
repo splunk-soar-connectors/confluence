@@ -1,4 +1,4 @@
-# File: confluence_connector.py
+# This source file is confluence_connector.py.
 #
 # Copyright (c) 2019-2026 Splunk Inc.
 #
